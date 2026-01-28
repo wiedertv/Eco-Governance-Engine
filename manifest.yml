@@ -1,0 +1,166 @@
+---
+####################################################################
+# COMPONENT 5: Deployment (SAP BTP Cloud Foundry)
+#
+# Cloud Foundry Manifest for SAP Business Technology Platform
+#
+# Usage:
+#   cf push -f manifest.yml
+#
+# Prerequisites:
+#   1. SAP BTP account with Cloud Foundry space
+#   2. cf CLI installed and logged in
+#   3. Services created (XSUAA, PostgreSQL)
+####################################################################
+
+applications:
+  - name: eco-compliance-engine
+    
+    # Memory and compute resources
+    memory: 256M
+    disk_quota: 512M
+    instances: 1
+    
+    # Buildpack configuration
+    buildpacks:
+      - nodejs_buildpack
+    
+    # Application startup
+    command: npm run start:prod
+    
+    # Health check configuration
+    health-check-type: http
+    health-check-http-endpoint: /api/docs
+    timeout: 180
+    
+    # Environment variables
+    env:
+      NODE_ENV: production
+      NPM_CONFIG_PRODUCTION: true
+      
+      # NestJS configuration
+      PORT: 8080
+      
+      # Logging
+      LOG_LEVEL: info
+      
+    # Route configuration
+    routes:
+      - route: eco-compliance-engine.cfapps.sap.hana.ondemand.com
+    
+    # Service bindings (SAP BTP services)
+    services:
+      # XSUAA for authentication and authorization
+      - eco-audit-xsuaa
+      
+      # PostgreSQL for persistent audit trail
+      # (If using PostgreSQL instead of in-memory)
+      - eco-audit-db
+      
+      # Application Logging (optional)
+      # - eco-audit-logs
+
+####################################################################
+# Service Creation Commands (run before cf push):
+####################################################################
+#
+# 1. Create XSUAA service instance:
+#    cf create-service xsuaa application eco-audit-xsuaa -c xs-security.json
+#
+# 2. Create PostgreSQL service:
+#    cf create-service postgresql-db trial eco-audit-db
+#
+# 3. Create Application Logging (optional):
+#    cf create-service application-logs lite eco-audit-logs
+#
+####################################################################
+
+####################################################################
+# xs-security.json (create this file for XSUAA):
+####################################################################
+# {
+#   "xsappname": "eco-compliance-audit",
+#   "tenant-mode": "shared",
+#   "description": "ESG Compliance Audit Engine Security",
+#   "scopes": [
+#     {
+#       "name": "$XSAPPNAME.Auditor",
+#       "description": "Perform compliance audits"
+#     },
+#     {
+#       "name": "$XSAPPNAME.Viewer",
+#       "description": "View audit results"
+#     }
+#   ],
+#   "role-templates": [
+#     {
+#       "name": "AuditorRole",
+#       "description": "Compliance Auditor",
+#       "scope-references": [
+#         "$XSAPPNAME.Auditor"
+#       ]
+#     },
+#     {
+#       "name": "ViewerRole",
+#       "description": "Audit Viewer",
+#       "scope-references": [
+#         "$XSAPPNAME.Viewer"
+#       ]
+#     }
+#   ],
+#   "oauth2-configuration": {
+#     "redirect-uris": [
+#       "https://eco-compliance-engine.cfapps.sap.hana.ondemand.com/**"
+#     ]
+#   }
+# }
+####################################################################
+
+####################################################################
+# Deployment Checklist:
+####################################################################
+# [ ] 1. Build the application locally
+#        pnpm build
+#
+# [ ] 2. Test build output
+#        node dist/main.js
+#
+# [ ] 3. Create xs-security.json in project root
+#
+# [ ] 4. Login to SAP BTP Cloud Foundry
+#        cf login -a <api-endpoint>
+#
+# [ ] 5. Target your org and space
+#        cf target -o <org> -s <space>
+#
+# [ ] 6. Create XSUAA service
+#        cf create-service xsuaa application eco-audit-xsuaa -c xs-security.json
+#
+# [ ] 7. Create database service (if needed)
+#        cf create-service postgresql-db trial eco-audit-db
+#
+# [ ] 8. Deploy application
+#        cf push
+#
+# [ ] 9. View logs
+#        cf logs eco-compliance-engine --recent
+#
+# [ ] 10. Access application
+#         https://eco-compliance-engine.cfapps.sap.hana.ondemand.com/api/docs
+####################################################################
+
+####################################################################
+# Scaling Commands:
+####################################################################
+# Scale instances:
+#   cf scale eco-compliance-engine -i 3
+#
+# Scale memory:
+#   cf scale eco-compliance-engine -m 512M
+#
+# Restart app:
+#   cf restart eco-compliance-engine
+#
+# View app info:
+#   cf app eco-compliance-engine
+####################################################################
